@@ -295,6 +295,55 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; color:
   <div class="tvcols" id="tvCols"></div>
   <div class="tvfoot" id="tvFoot"></div>
 </div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ============================================================
+   CONEXIÓN A FIREBASE  (aquí pegas tus datos)
+   Reemplaza el bloque de abajo por el firebaseConfig que te da
+   Firebase en: Configuración del proyecto > Tus apps > Web (</>)
+   ============================================================ */
+var firebaseConfig = {
+  apiKey: "AIzaSyA7gMwaXNgZFENbYKBWrikHkDHLcGTOvT0",
+  authDomain: "taller-30d9e.firebaseapp.com",
+  projectId: "taller-30d9e",
+  storageBucket: "taller-30d9e.firebasestorage.app",
+  messagingSenderId: "1084738748985",
+  appId: "1:1084738748985:web:6b9c1ecff5c0dd387403e8"
+};
+/* ============================================================
+   Adaptador: hace que la app, hecha para Claude, use Firebase
+   ============================================================ */
+(function () {
+  var fdb = null;
+  try {
+    if (firebaseConfig.apiKey && firebaseConfig.apiKey.indexOf("PEGA_AQUI") !== 0) {
+      firebase.initializeApp(firebaseConfig);
+      fdb = firebase.firestore();
+      fdb.settings({ ignoreUndefinedProperties: true });
+    }
+  } catch (e) { fdb = null; }
+  window.claude = {
+    use: function (name) {
+      if (name === "db") return Promise.resolve(fdb);
+      if (name === "user") return Promise.resolve({ can: function () { return true; } });
+      if (name === "downloads") return Promise.resolve({
+        save: function (o) {
+          return new Promise(function (resolve) {
+            var b = (typeof Blob !== "undefined" && o.data instanceof Blob) ? o.data : new Blob([o.data], { type: "text/csv;charset=utf-8" });
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(b); a.download = o.filename;
+            document.body.appendChild(a); a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+            resolve();
+          });
+        }
+      });
+      return Promise.resolve(null);
+    }
+  };
+})();
+</script>
 <script>
 (function () {
   "use strict";
@@ -753,7 +802,7 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; color:
   loadTimer = setTimeout(function () { if (!state.loaded) $("loadNote").hidden = false; }, 10000);
 
   window.claude.use("db").then(function (d) {
-    if (!d) { $("loadNote").textContent = "Esta vista no puede guardar datos. Ábrela desde tu cuenta de Claude."; $("loadNote").hidden = false; return; }
+    if (!d) { $("loadNote").textContent = "Falta conectar Firebase: pega tu firebaseConfig en el archivo index.html."; $("loadNote").hidden = false; return; }
     db = d;
     db.collection("entries").onSnapshot(function (snap) {
       state.rows = snap.docs.map(function (x) { var o = Object.assign({}, x.data()); o.id = x.id; return o; });
